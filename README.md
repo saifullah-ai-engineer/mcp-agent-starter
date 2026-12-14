@@ -1,8 +1,12 @@
 # mcp-agent-starter
 
-A production-shaped LangGraph plus MCP agent template. Fork it, add your own tools, and you have a working agent instead of a blank file.
+A production-shaped LangGraph plus MCP agent template for builders who want a working agent to fork and extend, instead of a blank file. Add your own tools, and you have a working agent.
 
-Built by Saif Ullah, Agentic AI Engineer at TechAurah.
+Built by Saif Ullah, Agentic AI Engineer at TechAurah. Version 0.1.0, Python 3.10 or newer.
+
+![Demo](assets/demo.png)
+
+The screenshot shows the real demo output: the agent searches a small workspace for the word "launch" through the MCP file search tool, then fetches https://example.com through the MCP fetch tool and reports what the page says.
 
 ## What it does
 
@@ -29,30 +33,38 @@ Both tools are real MCP tools, registered on a genuine MCP server from the offic
 
 ## 30 second demo
 
+The demo runs locally. There is no hosted demo. It needs no API key and no cost, though the second task does fetch https://example.com over the network, so that part needs an internet connection.
+
 ```bash
+git clone https://github.com/saifullah-ai-engineer/mcp-agent-starter.git
+cd mcp-agent-starter
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-python examples/demo.py
+PYTHONPATH=src python examples/demo.py
 ```
 
-That runs with no API key and no cost. It builds a small workspace, searches it for the word "launch", and fetches https://example.com. You will see something like this:
+The `PYTHONPATH=src` part matters: the package lives under `src/`, and the demo imports it directly. If you install the project into your environment instead, you can drop it.
+
+The demo builds a small workspace with two sample files, searches it for the word "launch", and fetches https://example.com. You will see something like this (the first line prints the temporary workspace folder, which will differ on your machine):
 
 ```text
+Workspace: /tmp/mcp-agent-demo-ugba7ay0
+
 Task 1: search the files for launch
 Task: find launch in these files
 - search_files_tool: notes.txt: Launch plan plan.md: - Write the launch notes.
 
 Task 2: fetch a plain web page
 Task: fetch https://example.com and tell me what it says
-- fetch_url_tool: [200] text/html; charset=utf-8 Example Domain This domain is for use in documentation examples without needing permission.
+- fetch_url_tool: [200] text/html; charset=utf-8 Example Domain This domain is for use in documentation examples without needing permission. This is not a service; avoid relying
 ```
 
 Run it on your own task from the command line:
 
 ```bash
-python -m mcp_agent_starter "find launch in these files" --workspace .
-python -m mcp_agent_starter "fetch https://example.com and tell me what it says"
+PYTHONPATH=src python -m mcp_agent_starter "find launch in these files" --workspace .
+PYTHONPATH=src python -m mcp_agent_starter "fetch https://example.com and tell me what it says"
 ```
 
 Or use it from your own code:
@@ -64,6 +76,22 @@ from mcp_agent_starter import Config, run_task
 result = asyncio.run(run_task("find launch in these files", Config(workspace=".")))
 print(result["answer"])
 ```
+
+## How it works
+
+```text
+task in plain words
+    |
+    v
+  plan  ->  act  ->  act  ->  ...  ->  answer
+             |        |
+        MCP server calls, one planned tool at a time,
+        looping until the plan is done or max_steps is hit
+```
+
+The graph is a real LangGraph `StateGraph` in `src/mcp_agent_starter/agent.py`, with `plan`, `act`, and `answer` nodes and a conditional edge that loops back to `act` while steps remain. State is a plain dict, so each node stays small and easy to test.
+
+The tools themselves live in `src/mcp_agent_starter/tools.py` and are registered on the MCP server in `src/mcp_agent_starter/server.py`. The registry in `src/mcp_agent_starter/registry.py` is the one place that controls what the agent may use: the planner only picks tools listed there.
 
 ## How to add a tool
 
@@ -118,3 +146,23 @@ The 15 tests cover the tool registry, the MCP server listing, file search inside
 - The file search reads plain text files. It does not parse PDFs, images, or binary files.
 - The web fetch returns the readable text of a page. It does not run JavaScript, so pages that need a browser will come back thin.
 - There are no measured results behind this project. No stars, users, client results, or revenue are claimed here, because none have been measured.
+
+## Project layout
+
+```text
+src/mcp_agent_starter/
+  agent.py     the LangGraph plan, act, answer graph
+  server.py    the MCP server and tool registration
+  tools.py     file search and URL fetch tools
+  registry.py  the list of tools the agent may use
+  config.py    config loading with safe defaults
+  __main__.py  command line entry point
+tests/         15 tests
+examples/      demo.py
+assets/        demo screenshot used in this README
+config.toml    example config
+```
+
+## License
+
+MIT. See LICENSE.
