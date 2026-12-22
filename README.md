@@ -79,15 +79,16 @@ print(result["answer"])
 
 ## How it works
 
-```text
-task in plain words
-    |
-    v
-  plan  ->  act  ->  act  ->  ...  ->  answer
-             |        |
-        MCP server calls, one planned tool at a time,
-        looping until the plan is done or max_steps is hit
+```mermaid
+flowchart TD
+    A["You give a task in plain words"] --> B["The agent makes a simple plan"]
+    B --> C["It picks one approved tool and uses it"]
+    C --> D{"Is the plan finished?"}
+    D -- "Not yet" --> C
+    D -- "Yes" --> E["You get the final answer"]
 ```
+
+The agent only uses tools on its approved list, one step at a time, until the job is done.
 
 The graph is a real LangGraph `StateGraph` in `src/mcp_agent_starter/agent.py`, with `plan`, `act`, and `answer` nodes and a conditional edge that loops back to `act` while steps remain. State is a plain dict, so each node stays small and easy to test.
 
